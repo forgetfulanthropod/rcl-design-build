@@ -287,8 +287,14 @@ test("owner: day board, drag between locations, carry-forward, and the week", as
     "Bring the trailer.",
   );
 
+  const todayLabel = (await page.getByTestId("dispatch-when").textContent()) ?? "";
   await page.getByRole("button", { name: "Previous day" }).click();
-  await expect(location(page, "Shop").getByText("Luis Moreno", { exact: true })).toBeVisible();
+  // A mid-week placement backfills earlier days of the same week. The previous week is not backfilled.
+  if (todayLabel.startsWith("Monday")) {
+    await expect(location(page, "Shop").getByText("Luis Moreno", { exact: true })).toHaveCount(0);
+  } else {
+    await expect(location(page, "Shop").getByText("Luis Moreno", { exact: true })).toBeVisible();
+  }
   await page.getByRole("button", { name: "Previous day" }).click();
   await expect(location(page, "Shop").getByText("Luis Moreno", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Next day" }).click();

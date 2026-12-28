@@ -34,6 +34,11 @@ const choose = (page: Page) => page.getByRole("button", { name: "Choose photos" 
 
 test("a failed photo and a full browser never leave Adding photos stuck", async ({ page }) => {
   await page.addInitScript(() => {
+    const open = indexedDB.open.bind(indexedDB);
+    indexedDB.open = function (name: string, version?: number) {
+      if (name !== "rcl-activity-log") return open(name, version);
+      throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+    };
     const original = localStorage.setItem.bind(localStorage);
     localStorage.setItem = (key: string, value: string) => {
       if (key === "rcl-tracking-log" && value.includes("data:image/jpeg")) {
@@ -46,14 +51,14 @@ test("a failed photo and a full browser never leave Adding photos stuck", async 
   });
   await openLog(page);
   await page.getByTestId("photo-input").setInputFiles("e2e/fixtures/site-photo.jpg");
-  const failed = page.getByTestId("photo-add-failed");
+  const failed = page.getByTestId("photo-failed");
   await expect(failed).toBeVisible({ timeout: 20_000 });
-  await expect(failed).toContainText("browser is full");
+  await expect(failed).toContainText("Phone storage full");
   await expect(failed).not.toContainText(/role can't|own report|permission/i);
   await expect(choose(page)).toBeEnabled();
   await expect(choose(page)).toHaveText("Choose photos");
   await failed.getByRole("button", { name: "Retry" }).click();
-  await expect(failed).toContainText("browser is full");
+  await expect(failed).toContainText("Phone storage full");
   await expect(choose(page)).toBeEnabled({ timeout: 20_000 });
   await failed.getByRole("button", { name: "Remove" }).click();
   await expect(failed).toHaveCount(0);
@@ -67,7 +72,7 @@ test("a HEIC that cannot be read shows its own error and can be removed", async 
     buffer: Buffer.from("not a heic photo"),
   });
   await expect(choose(page)).toBeEnabled({ timeout: 30_000 });
-  const failed = page.getByTestId("photo-add-failed");
+  const failed = page.getByTestId("photo-failed");
   await expect(failed).toContainText(/iPhone|HEIC|isn't a photo|too long/i);
   await expect(failed).not.toContainText(/role can't|permission/i);
   await failed.getByRole("button", { name: "Remove" }).click();
@@ -85,7 +90,7 @@ test("the person using the log can add a photo in every role", async ({ browser 
     await page.getByTestId("photo-input").setInputFiles("e2e/fixtures/site-photo.jpg");
     await expect(choose(page)).toBeEnabled({ timeout: 30_000 });
     await expect(page.getByText(/role can't|own report|doc\.send/)).toHaveCount(0);
-    await expect(page.getByTestId("photo-add-failed")).toHaveCount(0);
+    await expect(page.getByTestId("photo-failed")).toHaveCount(0);
     await expect(page.getByTestId("photo-caption")).toHaveCount(before + 1);
     await ctx.close();
   }

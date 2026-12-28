@@ -10,6 +10,7 @@ import {
   exifTakenAt,
   firstThatFits,
   isHeic,
+  prepareSteps,
   resolvePhotoClock,
   tooLargeMessage,
   type PhotoTimeSource,
@@ -62,7 +63,10 @@ export async function preparePhoto(
   // The whole file: a HEIC Exif item can sit past the first boxes, and heic2any strips it.
   const bytes = new Uint8Array(await file.arrayBuffer());
   const head = bytes.subarray(0, Math.min(bytes.length, 256 * 1024));
-  const clock = resolvePhotoClock({ exif: exifIso(exifTakenAt(bytes)), lastModified: file.lastModified });
+  const clock = resolvePhotoClock({
+    exif: exifIso(exifTakenAt(bytes)),
+    lastModified: file.lastModified,
+  });
   let img: HTMLImageElement;
   let converted = false;
   try {
@@ -78,11 +82,12 @@ export async function preparePhoto(
       throw new Error("Couldn't convert that iPhone (HEIC) photo. Try sharing it as a JPEG.");
     }
   }
-  const maxSide = limits?.maxSide ?? STORED_MAX_SIDE;
-  const maxBytes = limits?.maxBytes;
-  const full =
-    firstThatFits((q) => encode(img, maxSide, q), maxBytes) ??
-    firstThatFits((q) => encode(img, Math.min(1024, maxSide), q), maxBytes);
+  const steps = prepareSteps(limits?.maxSide ?? STORED_MAX_SIDE, limits?.maxBytes);
+  let full: { url: string; w: number; h: number } | null = null;
+  for (const step of steps) {
+    full = firstThatFits((q) => encode(img, step.side, q), step.maxBytes);
+    if (full) break;
+  }
   if (!full) throw new Error("That photo is too detailed to upload. Try a smaller one.");
   const thumb = encode(img, 320, 0.7);
   return {
