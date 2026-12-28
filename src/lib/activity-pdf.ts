@@ -20,7 +20,7 @@ export function activityPhotoPageCount(photoCount: number): number {
 
 const GRID_GAP = 14;
 const GRID_BOTTOM = PAGE.margin + 28;
-const CELL_H = 300;
+const CELL_H = 280;
 const CAPTION_BAND = 84;
 
 export type ActivityPdfItem =
