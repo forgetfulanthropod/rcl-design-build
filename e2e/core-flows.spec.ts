@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createJob, inviteByEmail, newAdmin, openView, uid } from "./helpers";
+import { createJob, inviteByEmail, newAdmin, openView } from "./helpers";
 
 
 test("magic-link sign-in and company setup", async ({ browser }) => {
@@ -40,19 +40,37 @@ test("add an employee (crew invite) and the employee signs in", async ({ browser
   await context.close();
 });
 
-test.skip("remove an employee", async () => {
-  // NOT IMPLEMENTED in the app: there is no remove/deactivate crew action in
-  // src/lib/server/data.server.ts or CrewView. Unskip once it exists.
+test("remove an employee", async ({ browser }) => {
+  test.setTimeout(90_000);
+  const { page, context, id } = await newAdmin(browser);
+  const email = `gone-${id}@example.test`;
+  const link = await inviteByEmail(page, `Gone ${id}`, email);
+  const emp = await browser.newContext();
+  const ep = await emp.newPage();
+  await ep.goto(link);
+  await ep.waitForURL((u) => !u.pathname.startsWith("/m/"));
+  await expect(ep.getByRole("button", { name: "Today" }).first()).toBeVisible({ timeout: 30_000 });
+  await page.reload();
+  await openView(page, "Team");
+  await expect(page.getByText(`Gone ${id}`).first()).toBeVisible();
+  await page.getByRole("button", { name: `Remove Gone ${id}` }).click();
+  await expect(page.getByText(`Gone ${id}`)).toHaveCount(0);
+  await ep.reload();
+  await expect(ep.getByText(/no longer on the crew/i)).toBeVisible({ timeout: 15_000 });
+  await emp.close();
+  await context.close();
 });
 
-// Hidden in the slim daily-report app (views still in desk-views.tsx, not in nav).
-test.skip("create and edit an activity (work order) assigned to an employee", async ({ browser }) => {
+// Jobs and Site stay off the slim nav; helpers open /jobs and /site.
+test("create and edit an activity (work order) assigned to an employee", async ({ browser }) => {
+  test.setTimeout(90_000);
   const { page, context, id } = await newAdmin(browser);
   const link = await inviteByEmail(page, `Tech ${id}`, `tech-${id}@example.test`);
   const emp = await browser.newContext();
   const ep = await emp.newPage();
   await ep.goto(link);
   await ep.waitForURL((u) => !u.pathname.startsWith("/m/"));
+  await expect(ep.getByRole("button", { name: "Today" }).first()).toBeVisible({ timeout: 30_000 });
   await page.reload();
   await openView(page, "Site");
   const title = `Replace RTU belt ${id}`;
@@ -79,18 +97,33 @@ test.skip("create and edit an activity (work order) assigned to an employee", as
   await expect(page.locator("section", { hasText: statusOptions[1] }).getByText(title)).toBeVisible();
   // The employee sees the activity on their own Field board.
   await ep.reload();
+  await expect(ep.getByRole("button", { name: "Today" }).first()).toBeVisible({ timeout: 30_000 });
   await openView(ep, "Site");
-  await expect(ep.getByText(title).first()).toBeVisible();
+  await expect(ep.getByText(title).first()).toBeVisible({ timeout: 15_000 });
   await emp.close();
   await context.close();
 });
 
-test.skip("delete an activity (work order)", async () => {
-  // NOT IMPLEMENTED: no delete action for work orders or daily logs exists.
+test("delete an activity (work order)", async ({ browser }) => {
+  const { page, context, id } = await newAdmin(browser);
+  await openView(page, "Site");
+  const title = `Scrap call ${id}`;
+  await page.getByPlaceholder("Customer").fill("Acme");
+  await page.getByPlaceholder("Site", { exact: true }).fill("12 Main");
+  await page.getByPlaceholder("Site task").fill(title);
+  await page.getByRole("button", { name: "Add to the board" }).click();
+  await page.getByRole("button", { name: new RegExp(title) }).click();
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  await page.getByRole("button", { name: "Delete call" }).click();
+  await expect(page.getByRole("heading", { name: title })).toHaveCount(0);
+  await expect(page.getByText(title)).toHaveCount(0);
+  await page.reload();
+  await openView(page, "Site");
+  await expect(page.getByText(title)).toHaveCount(0);
+  await context.close();
 });
 
-// Hidden in the slim daily-report app (views still in desk-views.tsx, not in nav).
-test.skip("log a daily activity on a job", async ({ browser }) => {
+test("log a daily activity on a job", async ({ browser }) => {
   const { page, context, id } = await newAdmin(browser);
   const job = `Kitchen ${id}`;
   await createJob(page, job);
@@ -101,8 +134,7 @@ test.skip("log a daily activity on a job", async ({ browser }) => {
   await context.close();
 });
 
-// Hidden in the slim daily-report app (views still in desk-views.tsx, not in nav).
-test.skip("archive a job", async ({ browser }) => {
+test("archive a job", async ({ browser }) => {
   const { page, context, id } = await newAdmin(browser);
   const job = `Archive me ${id}`;
   await createJob(page, job);
@@ -114,21 +146,61 @@ test.skip("archive a job", async ({ browser }) => {
   await context.close();
 });
 
-test.skip("search the archive", async () => {
-  // NOT IMPLEMENTED: archived jobs are only sorted to the bottom of the job list; there is no search.
+test("search the archive", async ({ browser }) => {
+  const { page, context, id } = await newAdmin(browser);
+  const job = `Archive search ${id}`;
+  await createJob(page, job);
+  await page.getByRole("button", { name: "Archive job" }).click();
+  await expect(page.getByRole("button", { name: "Archive job" })).toHaveCount(0);
+  await page.getByLabel("Search the archive").fill(job);
+  await expect(page.getByRole("button", { name: new RegExp(`^${job}`) })).toBeVisible();
+  await page.getByLabel("Search the archive").fill(`no-such-job-${id}`);
+  await expect(page.getByRole("button", { name: new RegExp(`^${job}`) })).toHaveCount(0);
+  await context.close();
 });
-test.skip("upload photos", async () => {
-  // NOT IMPLEMENTED: no file/photo upload anywhere (no <input type=file>, no storage).
+test("upload photos", async ({ browser }) => {
+  const { page, context, id } = await newAdmin(browser);
+  const link = await inviteByEmail(page, `Tech ${id}`, `tech-${id}@example.test`);
+  const emp = await browser.newContext();
+  const ep = await emp.newPage();
+  await ep.goto(link);
+  await ep.waitForURL((u) => !u.pathname.startsWith("/m/"));
+  await expect(ep.getByRole("button", { name: "Today" }).first()).toBeVisible({ timeout: 30_000 });
+  await expect(ep.getByTestId("photo-input")).toBeVisible({ timeout: 30_000 });
+  await ep.getByTestId("photo-input").setInputFiles("e2e/fixtures/site-photo.jpg");
+  await expect(ep.getByText("1 photo saved.")).toBeVisible({ timeout: 20_000 });
+  await emp.close();
+  await context.close();
 });
-test.skip("submit a bid", async () => {
-  // NOT IMPLEMENTED: no bid/estimate entity. Closest is change orders on a job.
+test("submit a bid", async ({ browser }) => {
+  const { page, context, id } = await newAdmin(browser);
+  await openView(page, "Docs");
+  await page.getByRole("tab", { name: "Bids" }).click();
+  await page.getByRole("button", { name: "+ New document" }).click();
+  const title = `Kitchen bid ${id}`;
+  await page.getByLabel("Subject").fill(title);
+  await page.getByLabel("Amount (USD)").fill("18500");
+  await page.getByRole("button", { name: "Add bid" }).click();
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  await page.getByRole("button", { name: "Sent", exact: true }).click();
+  await expect(page.getByText(/Bid \d+ · Sent/)).toBeVisible();
+  await context.close();
 });
-test.skip("upload a takeoff spreadsheet", async () => {
-  // NOT IMPLEMENTED: no spreadsheet import. Fixture kept at e2e/fixtures/takeoff-sample.csv for when it lands.
+test("upload a takeoff spreadsheet", async ({ browser }) => {
+  const { page, context, id } = await newAdmin(browser);
+  await createJob(page, `Takeoff ${id}`);
+  await page.getByLabel("Takeoff spreadsheet").setInputFiles("e2e/fixtures/takeoff-sample.csv");
+  await expect(page.getByText("DRY-01")).toBeVisible();
+  await expect(page.getByText("1/2in drywall 4x8")).toBeVisible();
+  await expect(page.getByText("STUD-02")).toBeVisible();
+  await page.reload();
+  await openView(page, "Jobs");
+  await page.getByRole("button", { name: new RegExp(`^Takeoff ${id}`) }).click();
+  await expect(page.getByText("DRY-01")).toBeVisible();
+  await context.close();
 });
 
-// Hidden in the slim daily-report app (views still in desk-views.tsx, not in nav).
-test.skip("RFI and change order on a job", async ({ browser }) => {
+test("RFI and change order on a job", async ({ browser }) => {
   const { page, context, id } = await newAdmin(browser);
   await createJob(page, `RFI job ${id}`);
   await page.getByPlaceholder("RFI title").fill(`Beam size ${id}`);
@@ -142,8 +214,7 @@ test.skip("RFI and change order on a job", async ({ browser }) => {
   await context.close();
 });
 
-// Hidden in the slim daily-report app (views still in desk-views.tsx, not in nav).
-test.skip("milestone add and toggle", async ({ browser }) => {
+test("milestone add and toggle", async ({ browser }) => {
   const { page, context, id } = await newAdmin(browser);
   await createJob(page, `MS job ${id}`);
   await page.getByPlaceholder("New milestone").fill(`Rough-in ${id}`);

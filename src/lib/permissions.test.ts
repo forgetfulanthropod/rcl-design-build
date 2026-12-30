@@ -27,7 +27,7 @@ test("owner and admin have full access except code approval", () => {
 
 test("field roles never see money or create jobs, COs, dispatches", () => {
   for (const r of ["labor", "sub", "field"]) {
-    for (const a of ["money.view", "project.create", "co.create", "co.status", "workorder.create", "workorder.update", "crew.invite", "project.archive", "foreman.use"] as const) {
+    for (const a of ["money.view", "project.create", "co.create", "co.status", "workorder.create", "workorder.update", "workorder.delete", "crew.invite", "crew.remove", "project.archive", "foreman.use"] as const) {
       assert.equal(can(r, a), false, `${r} ${a}`);
     }
     assert.equal(can(r, "workorder.updateOwn"), true);

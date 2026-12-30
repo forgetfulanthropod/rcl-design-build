@@ -73,14 +73,18 @@ async function requireProfile(userId: string): Promise<{ sql: Sql; profile: Prof
     email: string | null;
     phone: string | null;
     role: string;
+    active: boolean | null;
   }>`
-    select user_id, company_id, name, email, phone, role
+    select user_id, company_id, name, email, phone, role, active
     from profiles where user_id = ${userId}
   `;
   const row = rows[0];
   const role = normalizeRole(row?.role);
   if (!row || !role) {
     throw new Error("Finish company setup first.");
+  }
+  if (row.active != null && !bool(row.active)) {
+    throw new Error("This account is no longer on the crew.");
   }
   return {
     sql,
@@ -360,10 +364,18 @@ export async function loadDeskData(userId: string) {
     email: string | null;
     phone: string | null;
     role: string;
+    active: boolean | null;
   }>`
-    select user_id, company_id, name, email, phone, role
+    select user_id, company_id, name, email, phone, role, active
     from profiles where user_id = ${userId}
   `;
+  if (rows[0] && rows[0].active != null && !bool(rows[0].active)) {
+    return {
+      needsSetup: false as const,
+      inactive: true as const,
+      message: "This account is no longer on the crew.",
+    };
+  }
   if (!rows[0]) {
     const elviraAccount = accountEmail === phoneToEmail(SUPER_ADMIN_PHONE);
     return {
@@ -471,6 +483,19 @@ export async function loadDeskData(userId: string) {
     from daily_logs where company_id = ${companyId}
     order by log_date desc, created_at desc
   `;
+  const takeoffLines = await sql<{
+    id: string;
+    project_id: string;
+    item: string;
+    description: string;
+    unit: string;
+    quantity: number;
+    unit_cost: number;
+  }>`
+    select id, project_id, item, description, unit, quantity, unit_cost
+    from takeoff_lines where company_id = ${companyId}
+    order by item asc
+  `;
   const workOrders = await sql<{
     id: string;
     project_id: string | null;
@@ -497,7 +522,7 @@ export async function loadDeskData(userId: string) {
     role: string;
   }>`
     select user_id, name, email, phone, role
-    from profiles where company_id = ${companyId}
+    from profiles where company_id = ${companyId} and coalesce(active, true) = true
     order by name asc
   `;
   const comms = await sql<{
@@ -557,6 +582,7 @@ export async function loadDeskData(userId: string) {
     : workOrders;
   return redactForRole(profile.role, {
     needsSetup: false as const,
+    inactive: false as const,
     profile,
     permissions: Object.fromEntries(ACTIONS.map((a) => [a, can(profile.role, a)])) as Record<Action, boolean>,
     companyName: text(companies[0]?.name) || copy.productName,
@@ -613,6 +639,15 @@ export async function loadDeskData(userId: string) {
       crew: num(l.crew),
       weather: text(l.weather),
       notes: text(l.notes),
+    })),
+    takeoffLines: takeoffLines.map((line) => ({
+      id: text(line.id),
+      projectId: text(line.project_id),
+      item: text(line.item),
+      description: text(line.description),
+      unit: text(line.unit),
+      quantity: num(line.quantity),
+      unitCost: num(line.unit_cost),
     })),
     workOrders: visibleWorkOrders.map((w) => ({
       id: text(w.id),
@@ -956,6 +991,57 @@ export async function updateWorkOrder(
         assigned_user_id = ${assignee}, notes = ${input.notes}
     where id = ${input.id} and company_id = ${profile.companyId}
   `;
+  return loadDeskData(userId);
+}
+
+export async function deleteWorkOrder(userId: string, id: string) {
+  const { sql, profile } = await requireProfile(userId);
+  assertCan(profile.role, "workorder.delete");
+  const gone = await sql<{ id: string }>`
+    delete from work_orders
+    where id = ${id} and company_id = ${profile.companyId}
+    returning id
+  `;
+  if (!gone[0]) throw new Error("That call is not on this desk.");
+  return loadDeskData(userId);
+}
+
+export async function removeCrewMember(userId: string, memberId: string) {
+  const { sql, profile } = await requireProfile(userId);
+  assertCan(profile.role, "crew.remove");
+  if (memberId === userId) throw new Error("You cannot remove yourself.");
+  const member = await sql<{ user_id: string; role: string }>`
+    select user_id, role from profiles
+    where user_id = ${memberId} and company_id = ${profile.companyId}
+  `;
+  if (!member[0]) throw new Error("That person is not on this crew.");
+  if (normalizeRole(member[0].role) === "superadmin") throw new Error("The super admin stays on the crew.");
+  await sql`
+    update profiles set active = false
+    where user_id = ${memberId} and company_id = ${profile.companyId}
+  `;
+  return loadDeskData(userId);
+}
+
+export async function saveTakeoff(
+  userId: string,
+  input: { projectId: string; csv: string },
+) {
+  const { sql, profile } = await requireProfile(userId);
+  assertCan(profile.role, "project.create");
+  await ownsProject(sql, profile.companyId, input.projectId);
+  const { parseTakeoffCsv } = await import("@/lib/takeoff");
+  const lines = parseTakeoffCsv(input.csv);
+  await sql`delete from takeoff_lines where project_id = ${input.projectId} and company_id = ${profile.companyId}`;
+  for (const line of lines) {
+    await sql`
+      insert into takeoff_lines (id, company_id, project_id, item, description, unit, quantity, unit_cost)
+      values (
+        ${randomUUID()}, ${profile.companyId}, ${input.projectId},
+        ${line.item}, ${line.description}, ${line.unit}, ${line.quantity}, ${line.unitCost}
+      )
+    `;
+  }
   return loadDeskData(userId);
 }
 

@@ -3,9 +3,10 @@
  * sharing a link all work. Pure helpers, shared by the routes, the shell and the tests.
  */
 import { can, navFor, type NavId } from "./permissions.ts";
+import { normalizeRole } from "./roles.ts";
 import { safeRedirect } from "./sign-in-complete.ts";
 
-export type DeskView = NavId | "team" | "settings" | "dispatch";
+export type DeskView = NavId | "team" | "settings" | "dispatch" | "jobs" | "site";
 
 export const VIEW_PATH: Record<DeskView, string> = {
   today: "/today",
@@ -19,6 +20,8 @@ export const VIEW_PATH: Record<DeskView, string> = {
   team: "/team",
   settings: "/settings",
   dispatch: "/dispatch",
+  jobs: "/jobs",
+  site: "/site",
 };
 
 export const VIEW_LABEL: Record<DeskView, string> = {
@@ -33,6 +36,8 @@ export const VIEW_LABEL: Record<DeskView, string> = {
   team: "Team",
   settings: "Sharing settings",
   dispatch: "Dispatch",
+  jobs: "Jobs",
+  site: "Site",
 };
 
 /** The desk view a path belongs to ("/docs/abc" → "docs"), or null for non-desk paths. */
@@ -49,6 +54,11 @@ export function viewsFor(role: string): DeskView[] {
   if (can(role, "settings.sharing.view")) views.push("settings");
   // URL only. navFor never includes it, so the sidebar and the bottom bar stay unchanged.
   if (can(role, "dispatch.view")) views.push("dispatch");
+  // Older job and site boards stay off the nav (slim daily-report desk) but keep their URLs
+  // so archive, RFIs, milestones, daily logs, and work orders remain reachable.
+  if (can(role, "project.create")) views.push("jobs");
+  // Labor keeps /site so an assigned call is still reachable. Subs stay on the slim desk.
+  if (can(role, "workorder.create") || normalizeRole(role) === "labor") views.push("site");
   return views;
 }
 

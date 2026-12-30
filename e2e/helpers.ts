@@ -23,15 +23,27 @@ export async function newAdmin(browser: Browser, opts: { viewport?: { width: num
   const page = await context.newPage();
   const id = uid();
   await magicSignIn(page, `admin-${id}@example.test`, `Admin ${id}`);
-  await expect(page.getByRole("button", { name: "Create the desk" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create the desk" })).toBeVisible({ timeout: 30_000 });
   await page.locator("#setup-co").fill(`Co ${id}`);
   await page.getByRole("button", { name: "Create the desk" }).click();
-  await expect(page.getByRole("button", { name: "Team" }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Team" }).first()).toBeVisible({ timeout: 30_000 });
   return { context, page, id };
 }
 
+const HIDDEN_VIEWS: Record<string, string> = { Jobs: "/jobs", Site: "/site" };
+
 export async function openView(page: Page, label: string) {
-  await page.getByRole("button", { name: label, exact: true }).locator("visible=true").first().click();
+  const button = page.getByRole("button", { name: label, exact: true }).locator("visible=true");
+  if ((await button.count()) > 0) {
+    await button.first().click();
+    return;
+  }
+  const path = HIDDEN_VIEWS[label];
+  if (path) {
+    await page.goto(path);
+    return;
+  }
+  await button.first().click();
 }
 
 export async function createJob(page: Page, name: string) {

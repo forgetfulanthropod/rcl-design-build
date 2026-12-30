@@ -10,8 +10,11 @@ import {
   createRfi,
   createWorkOrder,
   decideProposal,
+  deleteWorkOrder,
   inviteCrew,
   loadDesk,
+  removeCrewMember,
+  saveTakeoff,
   setCoStatus,
   setProjectPhase,
   setRfiStatus,
@@ -25,7 +28,7 @@ import { groupTasks } from "@/lib/tasks";
 import { Button, Chip, EmptyState, Panel } from "@/components/ui";
 
 export type DeskResult = Awaited<ReturnType<typeof loadDesk>>;
-export type ReadyDesk = Extract<DeskResult, { needsSetup: false }>;
+export type ReadyDesk = Extract<DeskResult, { needsSetup: false; inactive: false }>;
 
 type Commit = (work: Promise<DeskResult>) => Promise<void>;
 
@@ -122,10 +125,25 @@ export function JobsView({ data, commit }: { data: ReadyDesk; commit: Commit }) 
   const [phase, setPhase] = useState(data.workflows.projectPhases[0] ?? "Schematic");
   const [value, setValue] = useState("0");
   const [summary, setSummary] = useState("");
+  const [query, setQuery] = useState("");
+  const needle = query.trim().toLowerCase();
+  const shown = needle
+    ? jobs.filter((item) =>
+        [item.name, item.clientName, item.address].some((part) => part.toLowerCase().includes(needle)),
+      )
+    : jobs;
 
   return (
     <div className="grid gap-4 lg:grid-cols-[16rem_1fr]">
       <div className="grid content-start gap-2">
+        <input
+          className="field"
+          type="search"
+          placeholder="Search the archive"
+          aria-label="Search the archive"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
         {data.permissions["project.create"] ? (
           <Button tone="ghost" onClick={() => setOpenForm((value) => !value)}>
             {openForm ? "Close" : "New job"}
@@ -164,7 +182,7 @@ export function JobsView({ data, commit }: { data: ReadyDesk; commit: Commit }) 
             <Button type="submit">Save job</Button>
           </form>
         ) : null}
-        {jobs.map((item) => (
+        {shown.map((item) => (
           <button
             key={item.id}
             type="button"
@@ -201,6 +219,7 @@ function JobDetail({
   const rfis = data.rfis.filter((item) => item.projectId === job.id);
   const orders = data.changeOrders.filter((item) => item.projectId === job.id);
   const logs = data.logs.filter((item) => item.projectId === job.id);
+  const takeoff = (data.takeoffLines ?? []).filter((item) => item.projectId === job.id);
   const [milestone, setMilestone] = useState("");
   const [due, setDue] = useState("");
   const [rfiTitle, setRfiTitle] = useState("");
@@ -384,6 +403,38 @@ function JobDetail({
           ) : null}
         </Panel>
       </div>
+      <Panel title="Takeoff">
+        <ul className="grid gap-2 text-sm">
+          {takeoff.map((line) => (
+            <li key={line.id} className="flex justify-between gap-2">
+              <span>
+                {line.item} {line.description}
+              </span>
+              <span className="text-muted tabular-nums">
+                {line.quantity} {line.unit}
+              </span>
+            </li>
+          ))}
+          {takeoff.length === 0 ? <li className="text-muted">No takeoff uploaded.</li> : null}
+        </ul>
+        {data.permissions["project.create"] ? (
+          <label className="mt-3 grid gap-2 text-sm">
+            Takeoff spreadsheet
+            <input
+              className="field"
+              type="file"
+              accept=".csv,text/csv"
+              aria-label="Takeoff spreadsheet"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (!file) return;
+                void file.text().then((csv) => commit(saveTakeoff({ data: { projectId: job.id, csv } })));
+                event.target.value = "";
+              }}
+            />
+          </label>
+        ) : null}
+      </Panel>
       <Panel title="Daily log">
         <ul className="grid gap-3">
           {logs.map((log) => (
@@ -573,6 +624,15 @@ function OrderEditor({
         </select>
       </div>
       <textarea className="field" aria-label="Call notes" placeholder="Call notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
+      {data.permissions["workorder.delete"] ? (
+        <Button
+          type="button"
+          tone="quiet"
+          onClick={() => void commit(deleteWorkOrder({ data: order.id }))}
+        >
+          Delete call
+        </Button>
+      ) : null}
       <Button type="submit" tone="ghost">
         Update call
       </Button>
@@ -732,7 +792,18 @@ export function CrewView({ data, commit }: { data: ReadyDesk; commit: Commit }) 
                   {person.phone ? formatPhone(person.phone) : person.email || "No direct line"}
                 </p>
               </div>
-              <Chip hot={person.role === "superadmin"}>{roleLabel(person.role)}</Chip>
+              <div className="flex items-center gap-2">
+                <Chip hot={person.role === "superadmin"}>{roleLabel(person.role)}</Chip>
+                {data.permissions["crew.remove"] && person.userId !== data.profile.userId && person.role !== "superadmin" ? (
+                  <button
+                    type="button"
+                    className="h-11 px-2 text-sm text-muted"
+                    onClick={() => void commit(removeCrewMember({ data: person.userId }))}
+                  >
+                    Remove {person.name}
+                  </button>
+                ) : null}
+              </div>
             </li>
           ))}
         </ul>

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { NOT_ON_DESK, canOpen, defaultPath, deskRedirect, pageTitle, safeNext, viewForPath, viewsFor } from "./desk-routes.ts";
+import { navFor } from "./permissions.ts";
 
 test("deep links: every desk path maps to its view", () => {
   assert.equal(viewForPath("/reports"), "reports");
@@ -81,6 +82,24 @@ test("deep links: Crew (spec 01) and Sharing settings (spec 06) have URLs, for t
   assert.equal(pageTitle("crew"), "Crew · RCL");
   assert.deepEqual(deskRedirect("labor", "/crew", true), { to: "/today", notice: NOT_ON_DESK });
   assert.deepEqual(deskRedirect("lead", "/settings", true), { to: "/today", notice: NOT_ON_DESK });
+});
+
+test("jobs and site stay URL-only: admin opens jobs, labor opens site, nav is unchanged", () => {
+  assert.equal(viewForPath("/jobs"), "jobs");
+  assert.equal(viewForPath("/site"), "site");
+  assert.equal(pageTitle("jobs"), "Jobs · RCL");
+  assert.equal(pageTitle("site"), "Site · RCL");
+  assert.equal(canOpen("admin", "jobs"), true);
+  assert.equal(canOpen("owner", "jobs"), true);
+  assert.equal(canOpen("labor", "jobs"), false);
+  assert.equal(canOpen("lead", "site"), true);
+  assert.equal(canOpen("labor", "site"), true);
+  assert.equal(canOpen("sub", "site"), false);
+  assert.deepEqual(deskRedirect("labor", "/jobs", true), { to: "/today", notice: NOT_ON_DESK });
+  assert.equal(deskRedirect("admin", "/jobs", true), null);
+  assert.equal(deskRedirect("labor", "/site", true), null);
+  assert.equal(navFor("admin").includes("activities"), true);
+  assert.equal((navFor("admin") as string[]).includes("jobs"), false);
 });
 
 test("dispatch is a URL every role can open, and it is not a nav item", () => {

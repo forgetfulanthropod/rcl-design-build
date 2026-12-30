@@ -192,6 +192,33 @@ export const createWorkOrder = createServerFn({ method: "POST" })
     return run(context.userId, data);
   });
 
+export const deleteWorkOrder = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((id: string) => required(id, 80, "Work order"))
+  .handler(async ({ context, data }) => {
+    const { deleteWorkOrder: run } = await import("./data.server");
+    return run(context.userId, data);
+  });
+
+export const removeCrewMember = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((id: string) => required(id, 80, "Crew member"))
+  .handler(async ({ context, data }) => {
+    const { removeCrewMember: run } = await import("./data.server");
+    return run(context.userId, data);
+  });
+
+export const saveTakeoff = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: { projectId: string; csv: string }) => ({
+    projectId: required(input?.projectId, 80, "Job"),
+    csv: required(input?.csv, 200_000, "Takeoff"),
+  }))
+  .handler(async ({ context, data }) => {
+    const { saveTakeoff: run } = await import("./data.server");
+    return run(context.userId, data);
+  });
+
 export const updateWorkOrder = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(
