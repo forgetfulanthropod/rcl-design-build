@@ -17,9 +17,11 @@ import { Route as DeskActivitiesRouteImport } from './routes/_desk.activities'
 import { Route as DeskAttentionRouteImport } from './routes/_desk.attention'
 import { Route as DeskCrewRouteImport } from './routes/_desk.crew'
 import { Route as DeskDispatchRouteImport } from './routes/_desk.dispatch'
+import { Route as DeskJobsRouteImport } from './routes/_desk.jobs'
 import { Route as DeskMineRouteImport } from './routes/_desk.mine'
 import { Route as DeskSafetyRouteImport } from './routes/_desk.safety'
 import { Route as DeskSettingsRouteImport } from './routes/_desk.settings'
+import { Route as DeskSiteRouteImport } from './routes/_desk.site'
 import { Route as DeskTeamRouteImport } from './routes/_desk.team'
 import { Route as DeskTodayRouteImport } from './routes/_desk.today'
 import { Route as MTokenRouteImport } from './routes/m.$token'
@@ -70,6 +72,11 @@ const DeskDispatchRoute = DeskDispatchRouteImport.update({
   path: '/dispatch',
   getParentRoute: () => DeskRoute,
 } as any)
+const DeskJobsRoute = DeskJobsRouteImport.update({
+  id: '/jobs',
+  path: '/jobs',
+  getParentRoute: () => DeskRoute,
+} as any)
 const DeskMineRoute = DeskMineRouteImport.update({
   id: '/mine',
   path: '/mine',
@@ -83,6 +90,11 @@ const DeskSafetyRoute = DeskSafetyRouteImport.update({
 const DeskSettingsRoute = DeskSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => DeskRoute,
+} as any)
+const DeskSiteRoute = DeskSiteRouteImport.update({
+  id: '/site',
+  path: '/site',
   getParentRoute: () => DeskRoute,
 } as any)
 const DeskTeamRoute = DeskTeamRouteImport.update({
@@ -144,9 +156,11 @@ export interface FileRoutesByFullPath {
   '/attention': typeof DeskAttentionRoute
   '/crew': typeof DeskCrewRoute
   '/dispatch': typeof DeskDispatchRoute
+  '/jobs': typeof DeskJobsRoute
   '/mine': typeof DeskMineRoute
   '/safety': typeof DeskSafetyRoute
   '/settings': typeof DeskSettingsRoute
+  '/site': typeof DeskSiteRoute
   '/team': typeof DeskTeamRoute
   '/today': typeof DeskTodayRoute
   '/m/$token': typeof MTokenRoute
@@ -165,9 +179,11 @@ export interface FileRoutesByTo {
   '/attention': typeof DeskAttentionRoute
   '/crew': typeof DeskCrewRoute
   '/dispatch': typeof DeskDispatchRoute
+  '/jobs': typeof DeskJobsRoute
   '/mine': typeof DeskMineRoute
   '/safety': typeof DeskSafetyRoute
   '/settings': typeof DeskSettingsRoute
+  '/site': typeof DeskSiteRoute
   '/team': typeof DeskTeamRoute
   '/today': typeof DeskTodayRoute
   '/m/$token': typeof MTokenRoute
@@ -189,9 +205,11 @@ export interface FileRoutesById {
   '/_desk/attention': typeof DeskAttentionRoute
   '/_desk/crew': typeof DeskCrewRoute
   '/_desk/dispatch': typeof DeskDispatchRoute
+  '/_desk/jobs': typeof DeskJobsRoute
   '/_desk/mine': typeof DeskMineRoute
   '/_desk/safety': typeof DeskSafetyRoute
   '/_desk/settings': typeof DeskSettingsRoute
+  '/_desk/site': typeof DeskSiteRoute
   '/_desk/team': typeof DeskTeamRoute
   '/_desk/today': typeof DeskTodayRoute
   '/m/$token': typeof MTokenRoute
@@ -214,9 +232,11 @@ export interface FileRouteTypes {
     | '/attention'
     | '/crew'
     | '/dispatch'
+    | '/jobs'
     | '/mine'
     | '/safety'
     | '/settings'
+    | '/site'
     | '/team'
     | '/today'
     | '/m/$token'
@@ -235,9 +255,11 @@ export interface FileRouteTypes {
     | '/attention'
     | '/crew'
     | '/dispatch'
+    | '/jobs'
     | '/mine'
     | '/safety'
     | '/settings'
+    | '/site'
     | '/team'
     | '/today'
     | '/m/$token'
@@ -258,9 +280,11 @@ export interface FileRouteTypes {
     | '/_desk/attention'
     | '/_desk/crew'
     | '/_desk/dispatch'
+    | '/_desk/jobs'
     | '/_desk/mine'
     | '/_desk/safety'
     | '/_desk/settings'
+    | '/_desk/site'
     | '/_desk/team'
     | '/_desk/today'
     | '/m/$token'
@@ -342,6 +366,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DeskDispatchRouteImport
       parentRoute: typeof DeskRoute
     }
+    '/_desk/jobs': {
+      id: '/_desk/jobs'
+      path: '/jobs'
+      fullPath: '/jobs'
+      preLoaderRoute: typeof DeskJobsRouteImport
+      parentRoute: typeof DeskRoute
+    }
     '/_desk/mine': {
       id: '/_desk/mine'
       path: '/mine'
@@ -361,6 +392,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof DeskSettingsRouteImport
+      parentRoute: typeof DeskRoute
+    }
+    '/_desk/site': {
+      id: '/_desk/site'
+      path: '/site'
+      fullPath: '/site'
+      preLoaderRoute: typeof DeskSiteRouteImport
       parentRoute: typeof DeskRoute
     }
     '/_desk/team': {
@@ -441,9 +479,11 @@ interface DeskRouteChildren {
   DeskAttentionRoute: typeof DeskAttentionRoute
   DeskCrewRoute: typeof DeskCrewRoute
   DeskDispatchRoute: typeof DeskDispatchRoute
+  DeskJobsRoute: typeof DeskJobsRoute
   DeskMineRoute: typeof DeskMineRoute
   DeskSafetyRoute: typeof DeskSafetyRoute
   DeskSettingsRoute: typeof DeskSettingsRoute
+  DeskSiteRoute: typeof DeskSiteRoute
   DeskTeamRoute: typeof DeskTeamRoute
   DeskTodayRoute: typeof DeskTodayRoute
   DeskIndexRoute: typeof DeskIndexRoute
@@ -458,9 +498,11 @@ const DeskRouteChildren: DeskRouteChildren = {
   DeskAttentionRoute: DeskAttentionRoute,
   DeskCrewRoute: DeskCrewRoute,
   DeskDispatchRoute: DeskDispatchRoute,
+  DeskJobsRoute: DeskJobsRoute,
   DeskMineRoute: DeskMineRoute,
   DeskSafetyRoute: DeskSafetyRoute,
   DeskSettingsRoute: DeskSettingsRoute,
+  DeskSiteRoute: DeskSiteRoute,
   DeskTeamRoute: DeskTeamRoute,
   DeskTodayRoute: DeskTodayRoute,
   DeskIndexRoute: DeskIndexRoute,

@@ -55,7 +55,7 @@ export function DeskApp({ children }: { children?: ReactNode }) {
   const rendered = useRouterState({ select: (state) => state.matches[state.matches.length - 1]?.pathname ?? state.location.pathname });
   const view = viewForPath(target);
   const renderedView = viewForPath(rendered);
-  const role = data && !data.needsSetup ? data.profile.role : "";
+  const role = data && !data.needsSetup && !data.inactive ? data.profile.role : "";
   const allowed = Boolean(role && view && canOpen(role, view));
   // Spec 06 header badge: how many jobs still need a sharing review. Refreshed on every navigation
   // (including /settings?project=…) and whenever Settings saves something.
@@ -127,6 +127,13 @@ export function DeskApp({ children }: { children?: ReactNode }) {
         ) : (
           <Skeleton lines={4} label="Opening the desk" />
         )}
+      </main>
+    );
+  }
+  if (!data.needsSetup && data.inactive) {
+    return (
+      <main className="mx-auto grid min-h-dvh max-w-lg content-center gap-4 px-5">
+        <ErrorBanner message={data.message} />
       </main>
     );
   }

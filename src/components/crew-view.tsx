@@ -653,7 +653,7 @@ function InvitePane() {
 
   useEffect(() => {
     void loadDesk().then((d) => {
-      if (!d.needsSetup) setRoles(invitableRoles(d.profile.role));
+      if (!d.needsSetup && !d.inactive) setRoles(invitableRoles(d.profile.role));
     });
   }, []);
 

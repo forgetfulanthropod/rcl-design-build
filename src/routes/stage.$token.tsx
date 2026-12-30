@@ -50,7 +50,7 @@ function Stage() {
     if (!user) return;
     loadDesk()
       .then((desk) => {
-        if (!desk.needsSetup && desk.profile.role === "superadmin") setAdmin(true);
+        if (!desk.needsSetup && !desk.inactive && desk.profile.role === "superadmin") setAdmin(true);
       })
       .catch(() => setAdmin(false));
   }, [user]);

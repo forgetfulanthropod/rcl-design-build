@@ -2,7 +2,7 @@ import { createContext, useContext } from "react";
 import type { loadDesk } from "@/lib/server/fns";
 
 export type DeskResult = Awaited<ReturnType<typeof loadDesk>>;
-export type ReadyDesk = Extract<DeskResult, { needsSetup: false }>;
+export type ReadyDesk = Extract<DeskResult, { needsSetup: false; inactive: false }>;
 
 export type DeskContextValue = {
   ready: ReadyDesk;

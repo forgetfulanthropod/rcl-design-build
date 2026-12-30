@@ -17,8 +17,10 @@ export const ACTIONS = [
   "workorder.create",
   "workorder.update", // full edit: assignee, priority, any order
   "workorder.updateOwn", // status + notes on orders assigned to me
+  "workorder.delete",
   "crew.view",
   "crew.invite",
+  "crew.remove",
   "crew.inviteAdmin",
   "crew.board.view", // whole-company week board (spec 01)
   "crew.assign", // create/move/remove draft assignments
