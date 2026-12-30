@@ -121,6 +121,39 @@ test("owner: map, slider, and assigning a crew for the next day", async ({ brows
   await ctx.close();
 });
 
+test("lead: map assign survives reload, and the slider reaches six months ahead", async ({ browser }) => {
+  test.setTimeout(90_000);
+  const { ctx, page } = await as(browser, "lead");
+  await openMap(page);
+  const date = page.getByTestId("dispatch-slider-date");
+  const span = await page.getByTestId("dispatch-slider").getAttribute("max");
+  expect(Number(span)).toBeGreaterThan(500);
+  await page.getByTestId("dispatch-slider").evaluate((el) => {
+    const input = el as HTMLInputElement;
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    set?.call(input, input.max);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await expect(date).toContainText("182 days ahead");
+  await page.getByTestId("dispatch-map").getByRole("button", { name: "Today", exact: true }).click();
+  await expect(date).toContainText("Today");
+
+  const need = page.getByTestId("dispatch-need").first();
+  await expect(need).toBeVisible();
+  const jobName = ((await need.innerText()).split("\n")[0] ?? "").trim();
+  await need.getByTestId("dispatch-assign").click();
+  const sheet = page.getByTestId("dispatch-assign-sheet");
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("checkbox", { name: "Elvira", exact: true }).check();
+  await sheet.getByTestId("dispatch-assign-save").click();
+  await expect(sheet).toHaveCount(0);
+  await page.reload();
+  await openMap(page);
+  await expect(page.getByTestId("dispatch-need").filter({ hasText: jobName })).toHaveCount(0);
+  await ctx.close();
+});
+
 test("owner on a phone: the map fits and a job can be opened to assign", async ({ browser }) => {
   test.setTimeout(90_000);
   mkdirSync(SHOTS, { recursive: true });

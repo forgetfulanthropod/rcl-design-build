@@ -112,6 +112,34 @@ function hoursMinutes(label: string): number {
   return (h ? Number(h[1]) : 0) * 60 + (m ? Number(m[1]) : 0);
 }
 
+test("daily report edits lettered hours on Today and keeps the total after reload", async ({ browser }) => {
+  const labor = await as(browser, "labor");
+  await expect(labor.page.getByTestId("today-report")).toBeVisible();
+  await expect(labor.page.getByTestId("day-bar")).toBeVisible();
+  const note = `today hours ${Date.now()}`;
+  const before = hoursMinutes((await labor.page.getByTestId("hours-total").innerText()) || "0h");
+  await labor.page.getByTestId("add-session").click();
+  const form = labor.page.getByTestId("session-form");
+  await form.locator("select").selectOption({ index: 1 });
+  await form.locator("input[type=time]").nth(0).fill("09:00");
+  await form.locator("input[type=time]").nth(1).fill("11:30");
+  await form.getByLabel("Notes").fill(note);
+  await form.getByRole("button", { name: "Add to the day" }).click();
+  const row = labor.page.getByTestId("session-row").filter({ hasText: note });
+  await expect(row).toBeVisible({ timeout: 30_000 });
+  await expect(row).toContainText(/^[a-z]/);
+  await expect.poll(async () => hoursMinutes(await labor.page.getByTestId("hours-total").innerText())).toBe(before + 150);
+  await row.getByTestId("edit-session").click();
+  await labor.page.getByTestId("session-form").locator("input[type=time]").nth(1).fill("12:00");
+  await labor.page.getByTestId("session-form").getByRole("button", { name: "Save session" }).click();
+  await expect.poll(async () => hoursMinutes(await labor.page.getByTestId("hours-total").innerText())).toBe(before + 180);
+  await labor.page.reload();
+  await expect(labor.page.getByTestId("session-row").filter({ hasText: note })).toContainText("12:00 PM", { timeout: 30_000 });
+  await labor.page.getByTestId("session-row").filter({ hasText: note }).getByTestId("remove-session").click();
+  await expect(labor.page.getByTestId("session-row").filter({ hasText: note })).toHaveCount(0);
+  await labor.ctx.close();
+});
+
 test("activity log edits lettered hours: times, session b, delete, and the total", async ({ page }) => {
   await page.goto("/tracking");
   const total = page.getByTestId("hours-total");

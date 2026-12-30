@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { extractPdfText } from "../src/lib/pdf";
 
 // Activity-log photos show four at a time. Notes stay on the page. Prev/Next stay
 // in range, and deleting the only photo on the last page returns to the previous page
@@ -77,5 +79,28 @@ test("activity log photos page four at a time, including the last-page delete", 
   await page.reload();
   await expect(label).toHaveText("Page 1 of 1");
   await expect(photos).toHaveCount(4);
+  await ctx.close();
+});
+
+test("five activity-log photos download a PDF that keeps every caption across two photo pages", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: PHONE, isMobile: true, hasTouch: true, acceptDownloads: true });
+  const page = await ctx.newPage();
+  await page.addInitScript((stored) => {
+    if (!localStorage.getItem("rcl-tracking-log")) localStorage.setItem("rcl-tracking-log", stored as string);
+  }, logWithPhotos(5));
+  await page.goto(`/tracking?day=${DAY}`);
+  await expect(page.getByRole("heading", { name: "Activity log" })).toBeVisible();
+  await expect(page.getByTestId("photo-page-label")).toHaveText("Page 1 of 2");
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download PDF" }).click();
+  const download = await downloading;
+  const saved = "/tmp/activity-five-photos.pdf";
+  await download.saveAs(saved);
+  const bytes = new Uint8Array(readFileSync(saved));
+  const text = extractPdfText(bytes).join("\n");
+  for (const n of [1, 2, 3, 4, 5]) expect(text).toContain(`Caption ${n}`);
+  const raw = Buffer.from(bytes).toString("latin1");
+  const pages = Number(raw.match(/\/Type \/Pages \/Kids \[[^\]]+\] \/Count (\d+)/)?.[1] ?? 0);
+  expect(pages).toBeGreaterThanOrEqual(2);
   await ctx.close();
 });

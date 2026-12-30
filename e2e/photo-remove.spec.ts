@@ -113,3 +113,21 @@ test("activity log photo trash undoes, then removes the saved photo", async ({ b
   await expect(photos).toHaveCount(1);
   await ctx.close();
 });
+
+test("undo puts a trashed activity-log photo back, and it is still there after reload", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: DESKTOP });
+  const page = await ctx.newPage();
+  await page.goto("/tracking?day=2026-11-02");
+  const photos = page.getByTestId("photo-caption");
+  await expect(photos).toHaveCount(2);
+  const caption = await photos.first().getByRole("textbox", { name: "Caption" }).inputValue();
+  await photos.first().getByRole("button", { name: "Remove photo" }).click();
+  await expect(page.getByTestId("photo-undo")).toBeVisible();
+  await page.getByTestId("photo-undo").getByRole("button", { name: "Undo" }).click();
+  await expect(photos).toHaveCount(2);
+  await expect(photos.first().getByRole("textbox", { name: "Caption" })).toHaveValue(caption);
+  await page.reload();
+  await expect(page.getByTestId("photo-caption")).toHaveCount(2);
+  await expect(page.getByTestId("photo-caption").first().getByRole("textbox", { name: "Caption" })).toHaveValue(caption);
+  await ctx.close();
+});
